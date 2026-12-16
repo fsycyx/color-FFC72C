@@ -51,7 +51,7 @@ async function send(text = input.value) {
         <div class="chat-window">
           <div v-for="message in messages" :key="message.id" class="message" :class="message.role">
             <span class="message-avatar"><Bot v-if="message.role === 'assistant'" :size="19" /><User v-else :size="19" /></span>
-            <div class="message-body"><p>{{ message.content }}</p><div v-if="message.citations?.length" class="citations"><span><BookOpen :size="15" />参考资料</span><button v-for="source in message.citations" :key="source.title" type="button"><div><strong>{{ source.title }}</strong><small>{{ source.organization }} · {{ source.section }}</small></div><ExternalLink :size="15" /></button></div></div>
+            <div class="message-body"><p>{{ message.content }}</p><div v-if="message.citations?.length" class="citations"><span><BookOpen :size="15" />参考资料</span><template v-for="source in message.citations" :key="source.title"><a v-if="source.url" class="citation" :href="source.url" target="_blank" rel="noopener noreferrer"><div><strong>{{ source.title }}</strong><small>{{ source.organization }} · {{ source.section }}</small></div><ExternalLink :size="15" /></a><div v-else class="citation"><div><strong>{{ source.title }}</strong><small>{{ source.organization }} · {{ source.section }}</small></div></div></template><small v-if="message.citations.some((source) => !source.url)" class="citation-hint">来源为公开文件，演示版未提供原文链接。</small></div></div>
           </div>
           <div v-if="loading" class="message assistant"><span class="message-avatar"><Bot :size="19" /></span><div class="typing"><i /><i /><i /><span>正在检索资料并核对边界</span></div></div>
           <div ref="chatEnd" />

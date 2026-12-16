@@ -116,7 +116,7 @@ button {
 [data-theme='dark'] .suggestion-row button,
 [data-theme='dark'] .plan-button,
 [data-theme='dark'] .goal-panel button,
-[data-theme='dark'] .citations button,
+[data-theme='dark'] .citations .citation,
 [data-theme='dark'] .steps span,
 [data-theme='dark'] .segmented-control .active {
   color: var(--ink);
@@ -194,6 +194,18 @@ button {
   color: #ff9e91;
   background: #2d1b1a;
   border-color: #7b4540;
+}
+
+[data-theme='dark'] .alert.success {
+  color: #9fe0ba;
+  background: #17301f;
+  border-color: #2f5b3f;
+}
+
+[data-theme='dark'] .goal-panel button.adopted {
+  color: #102118;
+  background: var(--green);
+  border-color: var(--green);
 }
 
 [data-theme='dark'] .modal-backdrop {

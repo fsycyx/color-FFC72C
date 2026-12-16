@@ -7,6 +7,7 @@ const RecordsView = () => import('./views/RecordsView.vue')
 const InsightsView = () => import('./views/InsightsView.vue')
 const AssistantView = () => import('./views/AssistantView.vue')
 const SettingsView = () => import('./views/SettingsView.vue')
+const NotFoundView = () => import('./views/NotFoundView.vue')
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -17,11 +18,13 @@ export const router = createRouter({
     { path: '/insights', component: InsightsView, meta: { title: '趋势洞察' } },
     { path: '/assistant', component: AssistantView, meta: { title: 'AI 问答' } },
     { path: '/settings', component: SettingsView, meta: { title: '设置与隐私' } },
+    // 未匹配的地址落到明确的 404 页面，而不是空白主内容区。
+    { path: '/:pathMatch(.*)*', component: NotFoundView, meta: { title: '页面不存在' } },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
 
 router.afterEach((to) => {
   // 页面标题与当前业务模块保持同步，便于浏览器历史和无障碍导航识别。
-  document.title = `${String(to.meta.title)} · 餐衡 FoodLens`
+  document.title = `${String(to.meta.title ?? '页面不存在')} · 餐衡 FoodLens`
 })

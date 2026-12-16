@@ -1,7 +1,7 @@
 {
   "name": "foodlens-health-assistant",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
@@ -10,7 +10,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "echarts": "^6.0.0",
     "lucide-vue-next": "^0.468.0",
     "pinia": "^3.0.3",
     "vue": "^3.5.22",

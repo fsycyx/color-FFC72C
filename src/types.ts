@@ -36,6 +36,28 @@ export interface HealthLog {
   hunger: number
 }
 
+/** 用户在设置页维护的偏好，只用于筛选方案，不构成医学档案。 */
+export interface UserProfile {
+  name: string
+  budget: number
+  avoid: string
+  allergens: string[]
+}
+
+/** 食品标签识别后由用户确认份数才写入的记录。 */
+export interface LabelEntry {
+  id: number
+  name: string
+  servings: number
+  servingGrams: number
+  energyKj: number
+  protein: number
+  fat: number
+  carbs: number
+  sodium: number
+  recordedAt: string
+}
+
 /** 趋势页使用的单日聚合数据。 */
 export interface DayPoint {
   day: string
@@ -50,6 +72,8 @@ export interface Citation {
   title: string
   organization: string
   section: string
+  /** 仅当确有原文链接时提供；缺失时界面不做可点击的暗示。 */
+  url?: string
 }
 
 /** 健康问答中的单条消息。 */

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { AlertCircle, ArrowRight, Check, CheckCircle2, ImagePlus, LoaderCircle, Pencil, RefreshCcw, Send, ShieldCheck, Sparkles, UploadCloud, X } from 'lucide-vue-next'
 import EmptyState from '../components/EmptyState.vue'
 import { buildPlans, recognizeMenu } from '../services/mockApi'
+import { ACCEPTED_IMAGE_LABEL, checkImageFile } from '../services/imageUpload'
 import { useHealthStore } from '../stores/health'
 import type { MealPlan, MenuItem } from '../types'
 
@@ -14,15 +15,28 @@ const loading = ref(false)
 const error = ref('')
 const menuItems = ref<MenuItem[]>([])
 const plans = ref<MealPlan[]>([])
-const request = ref('不要辣，预算 25 元，今天想多吃蔬菜')
+const request = ref('不要辣，今天想多吃蔬菜')
 const reviseText = ref('')
 const savedId = ref('')
+
+/** 快捷短语里的预算跟随设置页，避免界面提示和实际约束不一致。 */
+const chips = computed(() => [`预算 ${health.profile.budget} 元`, '不要辣', '补充蔬菜', '高蛋白'])
 
 const averageConfidence = computed(() => {
   if (!menuItems.value.length) return 0
   const total = menuItems.value.reduce((sum, item) => sum + item.confidence, 0)
   return Math.round((total / menuItems.value.length) * 100)
 })
+
+const pricedItems = computed(() => menuItems.value.filter((item) => Number.isFinite(item.price) && item.price > 0))
+
+const allergySummary = computed(() =>
+  health.profile.allergens.length ? `已设置过敏：${health.profile.allergens.join('、')}` : '未设置食物过敏信息',
+)
+
+const emptyPlanHint = computed(() =>
+  `当前菜单在 ¥${health.profile.budget} 预算内没有可组合的方案。可以提高预算、去掉过严的忌口，或返回上一步保留更多菜品。`,
+)
 
 function releasePreviewUrl() {
   if (!imageUrl.value) return
@@ -31,14 +45,23 @@ function releasePreviewUrl() {
 }
 
 function handleFile(event: Event) {
-  const files = (event.target as HTMLInputElement).files
-  if (!files?.length) return
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
 
-  // 上传图片只生成本地预览地址；切换图片时及时释放旧地址，避免内存泄漏。
+  // 上传只生成本地预览地址；格式、体积不合格时直接给出原因，不创建 URL。
+  if (!file) return
+  const check = checkImageFile(file)
+  if (!check.ok) {
+    error.value = check.message
+    input.value = ''
+    return
+  }
+
   releasePreviewUrl()
-  fileName.value = files[0].name
-  imageUrl.value = URL.createObjectURL(files[0])
+  fileName.value = file.name
+  imageUrl.value = URL.createObjectURL(file)
   error.value = ''
+  input.value = ''
 }
 
 async function analyze() {
@@ -57,10 +80,17 @@ async function analyze() {
 }
 
 async function generatePlans(extra = '') {
+  if (!pricedItems.value.length) {
+    error.value = '菜单里还没有有效价格，请先在校正表里补全。'
+    return
+  }
   loading.value = true
   error.value = ''
   try {
-    plans.value = await buildPlans(menuItems.value, `${request.value} ${extra}`)
+    plans.value = await buildPlans(menuItems.value, `${request.value} ${extra}`, {
+      allergens: health.profile.allergens,
+      budget: health.profile.budget,
+    })
     step.value = 'plans'
     reviseText.value = ''
   } catch {
@@ -103,9 +133,9 @@ onBeforeUnmount(releasePreviewUrl)
       <article class="panel upload-panel">
         <div class="panel-heading"><div><span class="section-kicker">第一步</span><h3>上传菜单或外卖截图</h3></div><UploadCloud :size="23" /></div>
         <label class="drop-zone" :class="{ hasImage: imageUrl }">
-          <input type="file" accept="image/*" @change="handleFile" />
+          <input type="file" accept="image/jpeg,image/png,image/webp" @change="handleFile" />
           <img v-if="imageUrl" :src="imageUrl" alt="待识别菜单预览" />
-          <template v-else><ImagePlus :size="34" /><strong>选择图片</strong><span>支持 JPG、PNG，建议文字清晰且画面端正</span></template>
+          <template v-else><ImagePlus :size="34" /><strong>选择图片</strong><span>支持 {{ ACCEPTED_IMAGE_LABEL }}，单张不超过 5 MB</span></template>
         </label>
         <div v-if="fileName" class="file-row"><CheckCircle2 :size="17" />{{ fileName }}<button type="button" @click="reset"><X :size="16" /></button></div>
         <button class="primary-button full" type="button" :disabled="loading" @click="analyze"><LoaderCircle v-if="loading" class="spin" :size="18" /><Sparkles v-else :size="18" />{{ loading ? '正在识别菜名与价格…' : '开始智能识别' }}</button>
@@ -114,8 +144,16 @@ onBeforeUnmount(releasePreviewUrl)
       <aside class="panel preference-panel">
         <span class="section-kicker">本餐偏好</span><h3>告诉系统你更在意什么</h3>
         <label>自然语言描述<textarea v-model="request" rows="4" placeholder="例如：预算 25 元，不要辣，想吃得饱一点" /></label>
-        <div class="chip-row"><button v-for="chip in ['预算 25 元', '不要辣', '补充蔬菜', '高蛋白']" :key="chip" type="button" @click="request = `${request}，${chip}`">+ {{ chip }}</button></div>
-        <div class="context-box"><strong>已读取今日状态</strong><ul><li>蔬菜约 220 g，晚餐可以补充</li><li>活动 32 分钟，属于一般活动日</li><li>未设置食物过敏信息</li></ul></div>
+        <div class="chip-row"><button v-for="chip in chips" :key="chip" type="button" @click="request = `${request}，${chip}`">+ {{ chip }}</button></div>
+        <div class="context-box">
+          <strong>已读取今日状态</strong>
+          <ul>
+            <li>饮水 {{ health.today.water }} ml，约为目标 1800 ml 的 {{ health.waterPercent }}%</li>
+            <li>活动 {{ health.today.activity }} 分钟，睡眠 {{ health.today.sleep }} 小时</li>
+            <li>{{ allergySummary }}</li>
+            <li>单餐预算上限 ¥{{ health.profile.budget }}（可在设置中修改）</li>
+          </ul>
+        </div>
       </aside>
     </div>
 
@@ -128,7 +166,7 @@ onBeforeUnmount(releasePreviewUrl)
         <div class="menu-table" role="table">
           <div class="table-row table-head" role="row"><span>菜品</span><span>价格</span><span>置信度</span><span></span></div>
           <div v-for="item in menuItems" :key="item.id" class="table-row" :class="{ uncertain: item.confidence < .8 }" role="row">
-            <input v-model="item.name" :aria-label="`${item.name}菜名`" /><label><span>¥</span><input v-model.number="item.price" type="number" :aria-label="`${item.name}价格`" /></label><span class="confidence-bar"><i :style="{ width: `${item.confidence * 100}%` }" />{{ Math.round(item.confidence * 100) }}%</span><Pencil :size="15" />
+            <input v-model="item.name" :aria-label="`${item.name}菜名`" /><label><span>¥</span><input v-model.number="item.price" type="number" min="0" step="0.5" :aria-label="`${item.name}价格`" /></label><span class="confidence-bar"><i :style="{ width: `${item.confidence * 100}%` }" />{{ Math.round(item.confidence * 100) }}%</span><Pencil :size="15" />
           </div>
         </div>
         <button class="primary-button full" type="button" :disabled="loading" @click="generatePlans()"><LoaderCircle v-if="loading" class="spin" :size="18" /><ArrowRight v-else :size="18" />{{ loading ? '正在计算约束与组合…' : '确认并生成方案' }}</button>
@@ -137,7 +175,10 @@ onBeforeUnmount(releasePreviewUrl)
 
     <!-- 最终方案展示范围估算和推荐理由，不宣称精确营养结果。 -->
     <template v-else>
-      <div class="recommendation-summary"><div><span class="eyebrow">基于 5 个已确认菜品</span><h3>三个方案，各有清楚的取舍</h3></div><button class="secondary-button" type="button" @click="step = 'review'"><Pencil :size="16" />修改菜单</button></div>
+      <div class="recommendation-summary">
+        <div><span class="eyebrow">基于 {{ menuItems.length }} 个已确认菜品 · 预算 ¥{{ health.profile.budget }}</span><h3>三个方案，各有清楚的取舍</h3></div>
+        <button class="secondary-button" type="button" @click="step = 'review'"><Pencil :size="16" />修改菜单</button>
+      </div>
       <div v-if="loading" class="loading-block"><LoaderCircle class="spin" /><strong>正在重新检查预算与营养结构</strong><span>只重算受修改影响的方案</span></div>
       <div v-else-if="plans.length" class="plan-grid">
         <article v-for="plan in plans" :key="plan.id" class="plan-card" :class="{ selected: savedId === plan.id }" :style="{ '--accent': plan.accent }">
@@ -149,9 +190,9 @@ onBeforeUnmount(releasePreviewUrl)
           <button class="plan-button" type="button" @click="choosePlan(plan)"><CheckCircle2 :size="17" />{{ savedId === plan.id ? '已加入今日记录' : '选择此方案' }}</button>
         </article>
       </div>
-      <EmptyState v-else title="暂无可用方案" detail="返回校正菜单，确认至少保留一个可选菜品。" />
+      <EmptyState v-else title="当前条件没有可行组合" :detail="emptyPlanHint" />
       <article class="panel revise-panel">
-        <div><span class="section-kicker">继续调整</span><h3>一句话换菜，查看变化</h3><p>例如：“不要牛肉，再便宜 5 元”或“蔬菜多一点”。</p></div>
+        <div><span class="section-kicker">继续调整</span><h3>一句话换菜，查看变化</h3><p>例如：“不要牛肉，再便宜 5 元”或“预算 18 元”。</p></div>
         <div class="revise-input"><input v-model="reviseText" placeholder="输入你的修改要求" @keyup.enter="reviseText && generatePlans(reviseText)" /><button class="primary-button" type="button" :disabled="!reviseText" @click="generatePlans(reviseText)"><Send :size="17" />重新计算</button></div>
       </article>
       <p class="estimate-disclaimer">营养数据来自标准食物成分估算，以范围展示；实际数值会因食材、份量和烹饪方式变化。</p>
