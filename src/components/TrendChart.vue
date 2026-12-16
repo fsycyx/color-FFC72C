@@ -57,10 +57,16 @@ const areaPath = computed(() => {
 
 const barWidth = computed(() => Math.max(8, Math.min(34, (innerWidth / Math.max(props.values.length, 1)) * 0.45)))
 const baselineY = padding.top + innerHeight
+
+// 屏幕阅读器读不到图形，用一句话把每天数值读出来。
+const ariaSummary = computed(() => {
+  const parts = props.labels.map((label, index) => `${label} ${props.values[index] ?? 0} ${props.unit}`)
+  return `${props.name}近七日趋势：${parts.join('，')}`
+})
 </script>
 
 <template>
-  <svg class="trend-chart" :viewBox="`0 0 ${width} ${height}`" preserveAspectRatio="xMidYMid meet" role="img" :aria-label="`${name}七日趋势，单位 ${unit}`">
+  <svg class="trend-chart" :viewBox="`0 0 ${width} ${height}`" preserveAspectRatio="xMidYMid meet" role="img" :aria-label="ariaSummary">
     <g>
       <line v-for="tick in ticks" :key="`grid-${tick.value}`" class="grid-line" :x1="padding.left" :x2="width - padding.right" :y1="toY(tick.value)" :y2="toY(tick.value)" />
       <text v-for="tick in ticks" :key="`tick-${tick.value}`" class="axis-label" :x="padding.left - 8" :y="toY(tick.value) + 3" text-anchor="end">{{ tick.label }}</text>

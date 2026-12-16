@@ -5,6 +5,8 @@ export type ResolvedTheme = Exclude<ThemePreference, 'system'>
 
 const STORAGE_KEY = 'foodlens-theme'
 const DARK_MODE_QUERY = '(prefers-color-scheme: dark)'
+// 与 index.html / 深色主题背景保持一致，供移动端状态栏和标签页着色。
+const THEME_COLOR: Record<ResolvedTheme, string> = { light: '#f6f8f5', dark: '#111713' }
 
 const preference = ref<ThemePreference>('system')
 const resolvedTheme = ref<ResolvedTheme>('light')
@@ -23,6 +25,12 @@ function resolveTheme(nextPreference: ThemePreference): ResolvedTheme {
   return systemThemeQuery?.matches ? 'dark' : 'light'
 }
 
+/** 同步浏览器界面色，避免深色主题下地址栏/状态栏仍是浅色。 */
+function syncThemeColor(nextTheme: ResolvedTheme) {
+  const meta = document.querySelector('meta[name="theme-color"]')
+  meta?.setAttribute('content', THEME_COLOR[nextTheme])
+}
+
 /** 将主题同步到根元素，并通知图表等非响应式模块刷新配色。 */
 function applyTheme(nextPreference: ThemePreference) {
   const nextResolvedTheme = resolveTheme(nextPreference)
@@ -31,6 +39,7 @@ function applyTheme(nextPreference: ThemePreference) {
   resolvedTheme.value = nextResolvedTheme
   root.dataset.theme = nextResolvedTheme
   root.style.colorScheme = nextResolvedTheme
+  syncThemeColor(nextResolvedTheme)
   window.dispatchEvent(
     new CustomEvent('foodlens:theme-change', {
       detail: { theme: nextResolvedTheme },

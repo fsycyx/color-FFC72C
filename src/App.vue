@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, RouterLink, RouterView } from 'vue-router'
 import { Activity, Bot, ChartNoAxesCombined, CircleUserRound, ClipboardPlus, HeartPulse, House, Menu, Settings, Utensils, X } from 'lucide-vue-next'
 import ThemeToggle from './components/ThemeToggle.vue'
@@ -23,11 +23,21 @@ const nav = [
   { label: '趋势洞察', to: '/insights', icon: ChartNoAxesCombined },
   { label: 'AI 问答', to: '/assistant', icon: Bot },
 ]
+
+// 移动端抽屉打开时支持 Esc 关闭，键盘用户不必再去找关闭按钮。
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && mobileMenu.value) mobileMenu.value = false
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
   <div class="app-shell">
-    <aside class="sidebar" :class="{ open: mobileMenu }">
+    <!-- 键盘用户可跳过侧边导航，直接进入主内容区。 -->
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <aside id="app-sidebar" class="sidebar" :class="{ open: mobileMenu }">
       <div class="brand">
         <div class="brand-mark"><HeartPulse :size="24" /></div>
         <div><strong>餐衡</strong><span>FoodLens</span></div>
@@ -48,10 +58,17 @@ const nav = [
         <Settings :size="17" />
       </RouterLink>
     </aside>
-    <div v-if="mobileMenu" class="sidebar-backdrop" @click="mobileMenu = false" />
-    <main class="main-area">
+    <div v-if="mobileMenu" class="sidebar-backdrop" aria-hidden="true" @click="mobileMenu = false" />
+    <main id="main-content" class="main-area" tabindex="-1">
       <header class="topbar">
-        <button class="menu-button icon-button" type="button" aria-label="打开导航" @click="mobileMenu = true"><Menu /></button>
+        <button
+          class="menu-button icon-button"
+          type="button"
+          aria-label="打开导航"
+          aria-controls="app-sidebar"
+          :aria-expanded="mobileMenu"
+          @click="mobileMenu = true"
+        ><Menu /></button>
         <div><span class="eyebrow">{{ dateLabel }}</span><h1>{{ title }}</h1></div>
         <div class="topbar-actions">
          <!-- 主题按钮使用独立组件，避免把主题状态耦合到主布局。 -->

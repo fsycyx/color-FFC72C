@@ -2,9 +2,33 @@
 
 本文件记录餐衡 FoodLens 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [0.3.0] - 2026-12-16
+
+第二轮更新：无障碍与主题同步。功能逻辑不变，让键盘和读屏用户也能完整使用，并让浏览器界面色跟上主题。
+
+### 新增
+
+- **跳到主要内容**：`App.vue` 顶部加入 `.skip-link`，键盘 Tab 第一下即可跳过侧边导航，直达 `#main-content`；主内容区 `tabindex="-1"`，跳转后可继续 Tab。
+- **键盘可见焦点**：全局 `:focus-visible` 焦点环（浅色 `#1f8a5b`、深色 `#7ee2b0`），鼠标点击不出现，只给键盘用户看。
+- **移动端导航无障碍**：菜单按钮增加 `aria-controls="app-sidebar"` 与 `aria-expanded`；抽屉打开时按 `Esc` 关闭；遮罩层 `aria-hidden="true"`。
+- **浏览器界面色随主题切换**：`useTheme` 在应用主题时同步 `<meta name="theme-color">`（浅色 `#f6f8f5` / 深色 `#111713`），手机地址栏不再和页面脱节。
+- **趋势图读屏描述**：`TrendChart` 的 `aria-label` 由「某某七日趋势，单位 ml」升级为一句话读出每天的数值，例如「饮水近七日趋势：12-10 1800 ml，12-11 1500 ml」。
+- **测试** `src/views/a11y.test.ts`：覆盖 skip-link 与主内容区、菜单按钮 `aria-expanded` 与 Esc 关闭、趋势图 `aria-label`、主题切换时 `theme-color` 同步。
+
+### 变更
+
+- `README.md` 新增「无障碍」一节；`package.json` 版本号升到 `0.3.0`。
+
+### 测试与构建
+
+| 项目 | 结果 |
+| --- | --- |
+| `pnpm run test` | 9 个文件、35 个用例通过（原有 31 个 + 本轮新增 4 个） |
+| `pnpm run build` | 成功（`vue-tsc -b` + `vite build`，无警告） |
+
 ## [0.2.0] - 2026-12-16
 
-本次更新依据 `WHITEBOX_TEST_REPORT.md` 的缺陷清单完成，重点是让点餐结论、健康边界与本地数据都经得起追问。全部改动保持原有函数签名与视觉语言，未引入新的运行时依赖。
+第一轮更新：依据 `WHITEBOX_TEST_REPORT.md` 的缺陷清单完成白盒修复，重点是让点餐结论、健康边界与本地数据都经得起追问。全部改动保持原有函数签名与视觉语言，未引入新的运行时依赖。
 
 ### 新增
 
